@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>React Native</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe',
+                            300: '#93c5fd', 400: '#60a5fa', 500: '#3b82f6',
+                            600: '#2563eb', 700: '#1d4ed8', 800: '#1e40af',
+                            900: '#1e3a8a', 950: '#172554'
+                        },
+                        slate: { 850: '#151f2e' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; }
+
+        .slide {
+            display: none;
+            opacity: 0;
+            transform: translateX(30px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+        .slide.active {
+            display: flex;
+            opacity: 1;
+            transform: translateX(0);
+        }
+        .slide.exit-left {
+            opacity: 0;
+            transform: translateX(-30px);
+        }
+
+        .bullet-item {
+            opacity: 0;
+            transform: translateY(12px);
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        .slide.active .bullet-item { opacity: 1; transform: translateY(0); }
+        .slide.active .bullet-item:nth-child(1) { transition-delay: 0.1s; }
+        .slide.active .bullet-item:nth-child(2) { transition-delay: 0.2s; }
+        .slide.active .bullet-item:nth-child(3) { transition-delay: 0.3s; }
+        .slide.active .bullet-item:nth-child(4) { transition-delay: 0.4s; }
+        .slide.active .bullet-item:nth-child(5) { transition-delay: 0.5s; }
+        .slide.active .bullet-item:nth-child(6) { transition-delay: 0.6s; }
+        .slide.active .bullet-item:nth-child(7) { transition-delay: 0.7s; }
+
+        .title-anim {
+            opacity: 0; transform: translateY(20px);
+            transition: opacity 0.5s ease 0.1s, transform 0.5s ease 0.1s;
+        }
+        .slide.active .title-anim { opacity: 1; transform: translateY(0); }
+
+        .subtitle-anim {
+            opacity: 0; transform: translateY(15px);
+            transition: opacity 0.5s ease 0.25s, transform 0.5s ease 0.25s;
+        }
+        .slide.active .subtitle-anim { opacity: 1; transform: translateY(0); }
+
+        .icon-box {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .icon-box:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px -5px rgba(37,99,235,0.25);
+        }
+
+        .dot-indicator {
+            transition: all 0.3s ease;
+        }
+        .dot-indicator.active {
+            width: 28px;
+            border-radius: 9999px;
+            background: #2563eb;
+        }
+
+        .nav-btn {
+            transition: all 0.2s ease;
+        }
+        .nav-btn:hover { background: #2563eb; color: white; border-color: #2563eb; }
+        .nav-btn:active { transform: scale(0.95); }
+
+        .tag {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 4px 10px; border-radius: 6px; font-size: 11px;
+            font-weight: 600; letter-spacing: 0.03em;
+            background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .float-anim { animation: float 4s ease-in-out infinite; }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(1); opacity: 0.4; }
+            100% { transform: scale(1.8); opacity: 0; }
+        }
+        .pulse-ring::before {
+            content: ''; position: absolute; inset: -6px;
+            border-radius: 50%; border: 2px solid #3b82f6;
+            animation: pulse-ring 2s ease-out infinite;
+        }
+
+        .progress-bar {
+            transition: width 0.5s ease;
+        }
+
+        @media print {
+            .slide { display: flex !important; opacity: 1 !important; transform: none !important; page-break-after: always; }
+            .controls { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Presentation Container -->
+    <div class="w-full max-w-5xl">
+
+        <!-- Top Bar -->
+        <div class="flex items-center justify-between mb-3 px-1">
+            <div class="flex items-center gap-2">
+                <div class="w-3 h-3 rounded-full bg-red-400"></div>
+                <div class="w-3 h-3 rounded-full bg-yellow-400"></div>
+                <div class="w-3 h-3 rounded-full bg-green-400"></div>
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="slideCounter" class="text-xs font-medium text-slate-400">1 / 7</span>
+                <div class="w-32 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="progressBar" class="progress-bar h-full bg-brand-600 rounded-full" style="width: 14.28%"></div>
+                </div>
+            </div>
+            <div class="text-xs font-medium text-slate-400">React Native</div>
+        </div>
+
+        <!-- Slides Wrapper -->
+        <div class="bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200/80" style="aspect-ratio: 16/9;">
+
+            <!-- ==================== SLIDE 1: TITLE ==================== -->
+            <div class="slide active flex-col items-center justify-center h-full relative overflow-hidden" data-slide="0">
+                <!-- Background decorations -->
+                <div class="absolute top-0 right-0 w-96 h-96 bg-brand-600/5 rounded-full -translate-y-1/2 translate-x-1/3"></div>
+                <div class="absolute bottom-0 left-0 w-80 h-80 bg-brand-600/5 rounded-full translate-y-1/2 -translate-x-1/3"></div>
+                <div class="absolute top-20 right-20 float-anim opacity-20">
+                    <i data-lucide="smartphone" class="w-16 h-16 text-brand-500"></i>
+                </div>
+                <div class="absolute bottom-16 left-16 float-anim opacity-15" style="animation-delay: 1s;">
+                    <i data-lucide="code-2" class="w-12 h-12 text-brand-400"></i>
+                </div>
+
+                <div class="relative z-10 text-center px-8">
+                    <div class="title-anim flex items-center justify-center gap-2 mb-5">
+                        <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center shadow-lg shadow-brand-600/30">
+                            <i data-lucide="atom" class="w-5 h-5 text-white"></i>
+                        </div>
+                    </div>
+                    <h1 class="title-anim text-4xl md:text-5xl font-bold text-slate-900 tracking-tight mb-3">
+                         React Native 
+                    </h1>
+                    <p class="subtitle-anim text-lg md:text-xl text-slate-500 font-medium mb-8">
+                        Skills and Projects
+                    </p>
+                    <div class="subtitle-anim flex items-center justify-center gap-6 text-sm text-slate-400">
+                        <span class="flex items-center gap-1.5"><i data-lucide="user" class="w-4 h-4"></i> Anoop S</span>
+                        <span class="w-1 h-1 rounded-full bg-slate-300"></span>
+                        <span class="flex items-center gap-1.5"><i data-lucide="calendar" class="w-4 h-4"></i> feb-2026 </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== SLIDE 2: BASICS ==================== -->
+            <div class="slide flex-col h-full" data-slide="1">
+                <div class="flex h-full">
+                    <!-- Left accent -->
+                    <div class="w-2 bg-gradient-to-b from-brand-500 to-brand-700 flex-shrink-0"></div>
+                    <!-- Content -->
+                    <div class="flex-1 flex flex-col justify-center px-10 md:px-16 py-10">
+                        <div class="title-anim flex items-center gap-3 mb-2">
+                            <div class="icon-box w-10 h-10 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center">
+                                <i data-lucide="blocks" class="w-5 h-5 text-brand-600"></i>
+                            </div>
+                            <span class="tag">Slide 02</span>
+                        </div>
+                        <h2 class="title-anim text-2xl md:text-3xl font-bold text-slate-900 tracking-tight mb-8">
+                            Basics & Core Skills
+                        </h2>
+                        <div class="space-y-4">
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-green-50 border border-green-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="check" class="w-4 h-4 text-green-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Learned React Native basics</p>
+                                    <p class="text-slate-400 text-sm">Components, Props, and State</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-green-50 border border-green-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="check" class="w-4 h-4 text-green-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Used React Hooks</p>
+                                    <p class="text-slate-400 text-sm">useState, useEffect, and more</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-green-50 border border-green-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="check" class="w-4 h-4 text-green-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Understood UI and rendering</p>
+                                    <p class="text-slate-400 text-sm">How components render and update on screen</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-green-50 border border-green-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="check" class="w-4 h-4 text-green-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Built reusable components</p>
+                                    <p class="text-slate-400 text-sm">Clean, shareable UI pieces across screens</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== SLIDE 3: STATE & THEME ==================== -->
+            <div class="slide flex-col h-full" data-slide="2">
+                <div class="flex h-full">
+                    <div class="w-2 bg-gradient-to-b from-violet-500 to-violet-700 flex-shrink-0"></div>
+                    <div class="flex-1 flex flex-col justify-center px-10 md:px-16 py-10">
+                        <div class="title-anim flex items-center gap-3 mb-2">
+                            <div class="icon-box w-10 h-10 rounded-xl bg-violet-50 border border-violet-100 flex items-center justify-center">
+                                <i data-lucide="palette" class="w-5 h-5 text-violet-600"></i>
+                            </div>
+                            <span class="tag" style="background: #f5f3ff; color: #7c3aed; border-color: #ddd6fe;">Slide 03</span>
+                        </div>
+                        <h2 class="title-anim text-2xl md:text-3xl font-bold text-slate-900 tracking-tight mb-8">
+                            State Management & Theme
+                        </h2>
+                        <div class="space-y-4">
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="globe" class="w-4 h-4 text-violet-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Used Context API for global state</p>
+                                    <p class="text-slate-400 text-sm">Shared data across the whole app</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="sun-moon" class="w-4 h-4 text-violet-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Created Light / Dark theme toggle</p>
+                                    <p class="text-slate-400 text-sm">Users can switch between themes easily</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="save" class="w-4 h-4 text-violet-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Saved theme using AsyncStorage</p>
+                                    <p class="text-slate-400 text-sm">Theme stays after app restart</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="database" class="w-4 h-4 text-violet-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Learned Redux Toolkit</p>
+                                    <p class="text-slate-400 text-sm">Built a counter app with slices and store</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== SLIDE 4: NAVIGATION ==================== -->
+            <div class="slide flex-col h-full" data-slide="3">
+                <div class="flex h-full">
+                    <div class="w-2 bg-gradient-to-b from-amber-500 to-amber-700 flex-shrink-0"></div>
+                    <div class="flex-1 flex flex-col justify-center px-10 md:px-16 py-10">
+                        <div class="title-anim flex items-center gap-3 mb-2">
+                            <div class="icon-box w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center">
+                                <i data-lucide="compass" class="w-5 h-5 text-amber-600"></i>
+                            </div>
+                            <span class="tag" style="background: #fffbeb; color: #d97706; border-color: #fde68a;">Slide 04</span>
+                        </div>
+                        <h2 class="title-anim text-2xl md:text-3xl font-bold text-slate-900 tracking-tight mb-8">
+                            Navigation & Structure
+                        </h2>
+                        <div class="space-y-4">
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="layers" class="w-4 h-4 text-amber-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Used Stack, Tab, and Drawer navigation</p>
+                                    <p class="text-slate-400 text-sm">React Navigation library</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="layout-grid" class="w-4 h-4 text-amber-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Built multi-screen app</p>
+                                    <p class="text-slate-400 text-sm">Connected multiple screens together</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="user-circle" class="w-4 h-4 text-amber-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Created Profile and Details screens</p>
+                                    <p class="text-slate-400 text-sm">Dynamic screens with route params</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-4">
+                                <div class="w-8 h-8 rounded-lg bg-amber-50 border border-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="folder-tree" class="w-4 h-4 text-amber-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-base">Followed clean folder structure</p>
+                                    <p class="text-slate-400 text-sm">Organized by screens, components, and utils</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== SLIDE 5: API, FORMS & UI ==================== -->
+            <div class="slide flex-col h-full" data-slide="4">
+                <div class="flex h-full">
+                    <div class="w-2 bg-gradient-to-b from-emerald-500 to-emerald-700 flex-shrink-0"></div>
+                    <div class="flex-1 flex flex-col justify-center px-10 md:px-16 py-10">
+                        <div class="title-anim flex items-center gap-3 mb-2">
+                            <div class="icon-box w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center">
+                                <i data-lucide="webhook" class="w-5 h-5 text-emerald-600"></i>
+                            </div>
+                            <span class="tag" style="background: #ecfdf5; color: #059669; border-color: #a7f3d0;">Slide 05</span>
+                        </div>
+                        <h2 class="title-anim text-2xl md:text-3xl font-bold text-slate-900 tracking-tight mb-8">
+                            API, Forms & UI
+                        </h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="bullet-item flex items-start gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="cloud" class="w-4 h-4 text-emerald-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-sm">Connected with APIs</p>
+                                    <p class="text-slate-400 text-xs">Axios and Fetch</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="users" class="w-4 h-4 text-emerald-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-sm">Built User Directory</p>
+                                    <p class="text-slate-400 text-xs">Fetched and displayed user list</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="log-in" class="w-4 h-4 text-emerald-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-sm">Created Login / Signup forms</p>
+                                    <p class="text-slate-400 text-xs">Input fields with proper handling</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-sm">Formik + Yup validation</p>
+                                    <p class="text-slate-400 text-xs">Form handling and error checking</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-3 md:col-span-2">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="paintbrush" class="w-4 h-4 text-emerald-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-sm">Used React Native Paper for UI</p>
+                                    <p class="text-slate-400 text-xs">Material Design components with clean look</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== SLIDE 6: ADVANCED ==================== -->
+            <div class="slide flex-col h-full" data-slide="5">
+                <div class="flex h-full">
+                    <div class="w-2 bg-gradient-to-b from-rose-500 to-rose-700 flex-shrink-0"></div>
+                    <div class="flex-1 flex flex-col justify-center px-10 md:px-16 py-10">
+                        <div class="title-anim flex items-center gap-3 mb-2">
+                            <div class="icon-box w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center">
+                                <i data-lucide="rocket" class="w-5 h-5 text-rose-600"></i>
+                            </div>
+                            <span class="tag" style="background: #fff1f2; color: #e11d48; border-color: #fecdd3;">Slide 06</span>
+                        </div>
+                        <h2 class="title-anim text-2xl md:text-3xl font-bold text-slate-900 tracking-tight mb-7">
+                            Advanced Features
+                        </h2>
+                        <div class="flex flex-wrap gap-3">
+                            <div class="bullet-item flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                <i data-lucide="image-plus" class="w-4 h-4 text-rose-500"></i>
+                                <span class="text-sm text-slate-700 font-medium">Image Picker</span>
+                            </div>
+                            <div class="bullet-item flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                <i data-lucide="map-pin" class="w-4 h-4 text-rose-500"></i>
+                                <span class="text-sm text-slate-700 font-medium">Location</span>
+                            </div>
+                            <div class="bullet-item flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                <i data-lucide="flame" class="w-4 h-4 text-rose-500"></i>
+                                <span class="text-sm text-slate-700 font-medium">Firebase Auth</span>
+                            </div>
+                            <div class="bullet-item flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                <i data-lucide="bell" class="w-4 h-4 text-rose-500"></i>
+                                <span class="text-sm text-slate-700 font-medium">Notifications</span>
+                            </div>
+                            <div class="bullet-item flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                <i data-lucide="bell-ring" class="w-4 h-4 text-rose-500"></i>
+                                <span class="text-sm text-slate-700 font-medium">Push Notifications</span>
+                            </div>
+                            <div class="bullet-item flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                <i data-lucide="sparkles" class="w-4 h-4 text-rose-500"></i>
+                                <span class="text-sm text-slate-700 font-medium">Lottie Animations</span>
+                            </div>
+                            <div class="bullet-item flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                <i data-lucide="zap" class="w-4 h-4 text-rose-500"></i>
+                                <span class="text-sm text-slate-700 font-medium">Performance</span>
+                            </div>
+                            <div class="bullet-item flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                                <i data-lucide="file-type" class="w-4 h-4 text-rose-500"></i>
+                                <span class="text-sm text-slate-700 font-medium">TypeScript Basics</span>
+                            </div>
+                        </div>
+                        <p class="subtitle-anim text-slate-400 text-sm mt-5 flex items-center gap-1.5">
+                            <i data-lucide="trending-up" class="w-4 h-4"></i>
+                            Always pushing to learn more and build better
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== SLIDE 7: PROJECT & GIT ==================== -->
+            <div class="slide flex-col h-full" data-slide="6">
+                <div class="flex h-full">
+                    <div class="w-2 bg-gradient-to-b from-brand-500 to-brand-700 flex-shrink-0"></div>
+                    <div class="flex-1 flex flex-col justify-center px-10 md:px-16 py-8">
+                        <div class="title-anim flex items-center gap-3 mb-2">
+                            <div class="icon-box w-10 h-10 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center">
+                                <i data-lucide="folder-git-2" class="w-5 h-5 text-brand-600"></i>
+                            </div>
+                            <span class="tag">Slide 07</span>
+                        </div>
+                        <h2 class="title-anim text-2xl md:text-3xl font-bold text-slate-900 tracking-tight mb-6">
+                            Project, Git & Deployment
+                        </h2>
+
+                        <!-- Project card -->
+                        <div class="bullet-item bg-gradient-to-r from-brand-50 to-violet-50 border border-brand-100 rounded-xl p-4 mb-5">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i data-lucide="sticky-note" class="w-5 h-5 text-brand-600"></i>
+                                <span class="font-bold text-slate-900 text-base">Notes App</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider bg-brand-600 text-white px-2 py-0.5 rounded-full">Main Project</span>
+                            </div>
+                            <p class="text-slate-500 text-sm mb-2">Full-featured app using Redux, API, Theme, and Notifications</p>
+                            <div class="flex flex-wrap gap-1.5">
+                                <span class="text-[11px] bg-white/80 border border-brand-200 text-brand-700 px-2 py-0.5 rounded-md font-medium">Redux</span>
+                                <span class="text-[11px] bg-white/80 border border-brand-200 text-brand-700 px-2 py-0.5 rounded-md font-medium">API</span>
+                                <span class="text-[11px] bg-white/80 border border-brand-200 text-brand-700 px-2 py-0.5 rounded-md font-medium">Theme</span>
+                                <span class="text-[11px] bg-white/80 border border-brand-200 text-brand-700 px-2 py-0.5 rounded-md font-medium">Notifications</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="bullet-item flex items-start gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-brand-50 border border-brand-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="git-branch" class="w-4 h-4 text-brand-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-sm">Learning Git (Udemy)</p>
+                                    <p class="text-slate-400 text-xs">config, branch, merge, push, pull</p>
+                                </div>
+                            </div>
+                            <div class="bullet-item flex items-start gap-3">
+                                <div class="w-8 h-8 rounded-lg bg-brand-50 border border-brand-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <i data-lucide="upload-cloud" class="w-4 h-4 text-brand-600"></i>
+                                </div>
+                                <div>
+                                    <p class="text-slate-800 font-medium text-sm">App build & deployment</p>
+                                    <p class="text-slate-400 text-xs">Basic build process for Android/iOS</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="subtitle-anim mt-5 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5">
+                            <i data-lucide="heart" class="w-4 h-4 text-amber-500"></i>
+                            <p class="text-amber-800 text-sm font-medium">Still learning and improving every day!</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Controls -->
+        <div class="controls flex items-center justify-between mt-4 px-1">
+            <button id="prevBtn" onclick="changeSlide(-1)" class="nav-btn flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-sm font-medium shadow-sm disabled:opacity-30 disabled:pointer-events-none" disabled>
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                Previous
+            </button>
+
+            <!-- Dots -->
+            <div class="flex items-center gap-2" id="dotContainer">
+                <button onclick="goToSlide(0)" class="dot-indicator active w-3 h-3 rounded-full bg-slate-300" data-dot="0"></button>
+                <button onclick="goToSlide(1)" class="dot-indicator w-3 h-3 rounded-full bg-slate-300" data-dot="1"></button>
+                <button onclick="goToSlide(2)" class="dot-indicator w-3 h-3 rounded-full bg-slate-300" data-dot="2"></button>
+                <button onclick="goToSlide(3)" class="dot-indicator w-3 h-3 rounded-full bg-slate-300" data-dot="3"></button>
+                <button onclick="goToSlide(4)" class="dot-indicator w-3 h-3 rounded-full bg-slate-300" data-dot="4"></button>
+                <button onclick="goToSlide(5)" class="dot-indicator w-3 h-3 rounded-full bg-slate-300" data-dot="5"></button>
+                <button onclick="goToSlide(6)" class="dot-indicator w-3 h-3 rounded-full bg-slate-300" data-dot="6"></button>
+            </div>
+
+            <button id="nextBtn" onclick="changeSlide(1)" class="nav-btn flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-sm font-medium shadow-sm disabled:opacity-30 disabled:pointer-events-none">
+                Next
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Keyboard hint -->
+        <div class="text-center mt-3">
+            <p class="text-xs text-slate-400 flex items-center justify-center gap-1.5">
+                <!-- <i data-lucide="keyboard" class="w-3 h-3"></i> -->
+                <!-- Use arrow keys or click to navigate -->
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        let currentSlide = 0;
+        const totalSlides = 7;
+        const slides = document.querySelectorAll('.slide');
+        const dots = document.querySelectorAll('.dot-indicator');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const counter = document.getElementById('slideCounter');
+        const progressBar = document.getElementById('progressBar');
+
+        function updateUI() {
+            // Update counter
+            counter.textContent = `${currentSlide + 1} / ${totalSlides}`;
+
+            // Update progress bar
+            progressBar.style.width = `${((currentSlide + 1) / totalSlides) * 100}%`;
+
+            // Update dots
+            dots.forEach((dot, i) => {
+                dot.classList.toggle('active', i === currentSlide);
+            });
+
+            // Update buttons
+            prevBtn.disabled = currentSlide === 0;
+            nextBtn.disabled = currentSlide === totalSlides - 1;
+        }
+
+        function goToSlide(index) {
+            if (index < 0 || index >= totalSlides || index === currentSlide) return;
+
+            const direction = index > currentSlide ? 1 : -1;
+
+            // Exit current slide
+            slides[currentSlide].style.transform = `translateX(${-30 * direction}px)`;
+            slides[currentSlide].style.opacity = '0';
+
+            setTimeout(() => {
+                slides[currentSlide].classList.remove('active');
+                slides[currentSlide].style.transform = '';
+
+                currentSlide = index;
+
+                // Enter new slide
+                slides[currentSlide].style.transform = `translateX(${30 * direction}px)`;
+                slides[currentSlide].style.opacity = '0';
+                slides[currentSlide].classList.add('active');
+
+                // Force reflow then animate in
+                slides[currentSlide].offsetHeight;
+                slides[currentSlide].style.transform = 'translateX(0)';
+                slides[currentSlide].style.opacity = '1';
+
+                updateUI();
+            }, 200);
+        }
+
+        function changeSlide(direction) {
+            goToSlide(currentSlide + direction);
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+                e.preventDefault();
+                changeSlide(1);
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                changeSlide(-1);
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                goToSlide(0);
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                goToSlide(totalSlides - 1);
+            }
+        });
+
+        // Touch / swipe support
+        let touchStartX = 0;
+        let touchEndX = 0;
+        const slideContainer = document.querySelector('.bg-white.rounded-2xl');
+
+        slideContainer.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+        }, { passive: true });
+
+        slideContainer.addEventListener('touchend', (e) => {
+            touchEndX = e.changedTouches[0].screenX;
+            const diff = touchStartX - touchEndX;
+            if (Math.abs(diff) > 50) {
+                if (diff > 0) changeSlide(1);  // Swipe left → next
+                else changeSlide(-1);            // Swipe right → prev
+            }
+        }, { passive: true });
+
+        // Initialize
+        updateUI();
+    </script>
+</body>
+</html>
